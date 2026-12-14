@@ -11,14 +11,32 @@ local function _e(_4) local _5,_6=pcall(memory_read,"float",_4) if _5 and _6 and
 local function _f(_7) local _8,_9,_10=_e(_7),_e(_7+4),_e(_7+8) if _8 and _9 and _10 then return Vector3.new(_8,_9,_10) end end
 local function _g(_11,_12) pcall(memory_write,"float",_11,_12.X) pcall(memory_write,"float",_11+4,_12.Y) pcall(memory_write,"float",_11+8,_12.Z) end
 local function _h()
-    local _13=httpget("https://offsets.imtheo.lol/roblox/version")
-    if not _13 or _13=="" then return nil end
-    _13=_13:gsub("%s+","")
-    local _14=httpget("https://offsets.imtheo.lol/".._13.."/offsets.json")
-    if not _14 or _14=="" then return nil end
-    local _15,_16=pcall(function() return _H:JSONDecode(_14) end)
-    if not _15 or not _16 then return nil end
-    return _16.Offsets
+    local versionOk, version = pcall(httpget, "https://getvexor.fyi/roblox/version")
+    if not versionOk or type(version) ~= "string" then return nil end
+    version = version:match("^%s*(version%-%x+)%s*$")
+    if not version then return nil end
+
+    local offsetsOk, source = pcall(httpget, "https://getvexor.fyi/offsets.cs")
+    if not offsetsOk or type(source) ~= "string" then return nil end
+    local offsetsVersion = source:match('ClientVersion%s*=%s*"([^"%s]+)"')
+    if offsetsVersion ~= version then
+        warn("Blob Fly: offsets version does not match the published version")
+        return nil
+    end
+
+    local offsets = {}
+    for className, body in source:gmatch("public%s+static%s+class%s+([%w_]+)%s*{([^}]*)}") do
+        local fields = {}
+        for name, hex in body:gmatch("public%s+const%s+long%s+([%w_]+)%s*=%s*0[xX]([%x]+)%s*;") do
+            fields[name] = tonumber(hex, 16)
+        end
+        offsets[className] = fields
+    end
+    if not offsets.BasePart or not offsets.BasePart.Primitive
+        or not offsets.Primitive or not offsets.Primitive.Position then
+        return nil
+    end
+    return offsets
 end
 local function _i()
     _a=_h()
